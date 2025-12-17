@@ -1,0 +1,46 @@
+# Archivos de datos exportados de Trakt
+history.csv
+
+# Archivos CSV generados con datos personales
+imdb_import.csv
+imdb_ready.csv
+imdb_ready_shows.csv
+imdb_ready_update.csv
+imdb_ready_shows_update.csv
+imdb_ready_fixed.csv
+imdb_ready_shows_backup.csv
+
+# Archivos de tokens y autenticación
+trakt_token.json
+_trakt_token.json
+imdb_cookies.json
+
+# Archivos de sincronización y logs
+sync_log.json
+last_sync.json
+synced_history.json
+
+# Carpeta de datos personales de Trakt
+assets/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
