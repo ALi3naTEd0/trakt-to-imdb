@@ -106,7 +106,7 @@ def fetch_imdb_id(title, year):
 
 def manual_mode():
     if os.path.exists("imdb_ready.csv"):
-        print("imdb_ready.csv already exists. No need to generate a new import file.")
+        print("imdb_ready.csv already exists. First-time import was likely already done.")
         print("If you want to re-import, delete imdb_ready.csv and rerun this script, or use the JSON exports from Trakt.")
         return
     movies = extract_movies()
@@ -424,9 +424,11 @@ def sync_shows_traditional(headers):
     print(f"  🆕 New to sync: {len(nuevas)}")
     return list(series_dict.values()), nuevas
 
-def run_sync(quick_mode=True):
+def run_sync(quick_mode=True, safe_rebuild=False):
     print("=" * 70)
     print("🔄 INCREMENTAL SYNC TRAKT -> IMDb")
+    if safe_rebuild:
+        print("🛟 Mode: SAFE REBUILD (recreate local base files, no update exports)")
     if quick_mode:
         print("⚡ Mode: QUICK (recent changes only)")
     else:
@@ -444,6 +446,25 @@ def run_sync(quick_mode=True):
     }
     todas_movies, nuevas_movies = sync_movies(headers, quick_mode)
     todas_shows, nuevas_shows = sync_shows(headers, quick_mode)
+
+    if safe_rebuild:
+        escribir_csv(MOVIES_BASE_FILE, todas_movies, 'movie')
+        escribir_csv(SHOWS_BASE_FILE, todas_shows, 'show')
+        if os.path.exists(MOVIES_UPDATE_FILE):
+            os.remove(MOVIES_UPDATE_FILE)
+        if os.path.exists(SHOWS_UPDATE_FILE):
+            os.remove(SHOWS_UPDATE_FILE)
+        guardar_log_sync(0, 0)
+        guardar_ultimo_sync()
+        print("\n" + "=" * 70)
+        print("📊 SAFE REBUILD SUMMARY")
+        print("=" * 70)
+        print(f"🎬 Movies in rebuilt base: {len(todas_movies)}")
+        print(f"📺 Shows in rebuilt base: {len(todas_shows)}")
+        print("✅ Base files rebuilt. No update files were created, so nothing new to import.")
+        print("=" * 70)
+        return
+
     if nuevas_movies:
         agregar_al_csv_base(MOVIES_BASE_FILE, nuevas_movies, 'movie')
         print(f"\n  📝 Updated base file: {MOVIES_BASE_FILE}")
@@ -478,12 +499,20 @@ def run_sync(quick_mode=True):
     print("=" * 70)
 
 if __name__ == "__main__":
-    import argparse
-    parser = argparse.ArgumentParser(description='Trakt to IMDb: Sync or Manual Export')
-    parser.add_argument('--manual', action='store_true', help='Manual mode: process watched-movies.json and watched-shows.json')
-    parser.add_argument('--full', action='store_true', help='Full sync: fetch all history (not just recent)')
-    args = parser.parse_args()
-    if args.manual:
-        manual_mode()
+    # Auto mode:
+    # - If both base CSVs exist, assume ongoing maintenance and run full sync.
+    # - If one is missing but there are signs of previous sync, safely rebuild bases (no update exports).
+    # - If both are missing and no prior sync exists, assume first-time setup from exported JSON files.
+    has_movies_base = os.path.exists(MOVIES_BASE_FILE)
+    has_shows_base = os.path.exists(SHOWS_BASE_FILE)
+    has_prior_sync = os.path.exists(LAST_SYNC_FILE)
+
+    if has_movies_base and has_shows_base:
+        print("Detected existing base CSV files. Running FULL sync mode...")
+        run_sync(quick_mode=False)
+    elif has_movies_base or has_shows_base or has_prior_sync:
+        print("Detected missing/partial base files with prior sync data. Running SAFE REBUILD mode...")
+        run_sync(quick_mode=False, safe_rebuild=True)
     else:
-        run_sync(quick_mode=not args.full)
+        print("Base CSV not found. Running FIRST-TIME setup mode...")
+        manual_mode()
